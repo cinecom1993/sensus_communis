@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
+<link rel="stylesheet" href="https://82editor.com/cdn/v1.4.0/82editor.css">
 <style>
 :root{
   --paper:#ffffff; --ink:#000000;
@@ -77,7 +77,12 @@ article .body h2{font-size:1.45rem}article .body h3{font-size:1.2rem}
 article .body blockquote{font-family:var(--serif);margin:1.8em 0;padding:4px 0 4px 20px;border-left:3px solid var(--ink);line-height:1.9}
 article .body ul,article .body ol{font-family:var(--serif);line-height:1.9;padding-left:1.6em;margin:0 0 1.3em}
 article .body a{border-bottom:1px solid currentColor}
-article .body img{display:block;width:auto!important;max-width:100%!important;height:auto!important;margin:2em auto;object-fit:contain!important;filter:none!important}
+article .body img{max-width:100%!important;height:auto!important;object-fit:contain!important;filter:none!important}
+article .body [data-table-wrap]{max-width:100%;overflow-x:auto}
+article .body table{max-width:100%;border-collapse:collapse}
+article .body th,article .body td{padding:.3em .45em}
+article .body figure{max-width:100%;margin:1.5em 0}
+article .body figcaption{text-align:center;font-size:.88em}
 article .body .ql-align-center{text-align:center;text-align-last:center}
 article .body .ql-align-right{text-align:right;text-align-last:right}
 article .body .ql-align-left{text-align:left;text-align-last:left}
@@ -194,17 +199,14 @@ footer .bar{font-size:.8rem}
 .upload-grid span{display:flex;align-items:center;gap:6px;font-size:.76rem}
 .editor-field{margin:0 0 14px}
 .editor-field-label{display:block;font-size:.82rem;font-weight:600;margin-bottom:6px}
-.quill-wrap{background:var(--paper)}
-.quill-wrap .ql-toolbar.ql-snow,.quill-wrap .ql-container.ql-snow{border-color:var(--ink);border-radius:0}
-.quill-wrap .ql-toolbar.ql-snow{position:sticky;top:calc(env(safe-area-inset-top,0px) + 61px);z-index:4;font-family:var(--sans);padding:7px;background:var(--paper);box-shadow:0 1px 0 var(--ink)}
-.quill-wrap .ql-container.ql-snow{font-family:var(--serif);font-size:1rem;min-height:340px}
-.quill-wrap .ql-editor{min-height:340px;line-height:1.85;max-width:100%;overflow-wrap:anywhere;word-break:normal}
-.quill-wrap .ql-editor p{margin:0 0 1em}
-.quill-wrap .ql-editor img{max-width:100%;height:auto}
-.editor .ql-toolbar button{width:28px;border:0;padding:3px 5px;background:transparent}
-.editor .ql-toolbar button:hover,.editor .ql-toolbar button.ql-active{background:#eee;color:var(--ink)}
-.editor .ql-toolbar .ql-picker{font:inherit}
-.editor .ql-toolbar select{width:auto;border:0;padding:0}
+.rich-editor-wrap{background:var(--paper)}
+.rich-editor-wrap .e82{font-family:var(--sans);color:var(--ink)}
+.rich-editor-wrap .e82-content{font-family:var(--serif);font-size:1rem;min-height:340px;line-height:1.85;overflow-wrap:anywhere;word-break:normal}
+.rich-editor-wrap .e82-content p{margin:0 0 1em}
+.rich-editor-wrap .e82-content img{max-width:100%;height:auto}
+.e82-toolbar.is-sticky{top:calc(env(safe-area-inset-top,0px) + 61px)}
+.editor .rich-editor-wrap .e82-toolbar button{width:auto;min-width:28px;border-radius:0;padding:4px;background:transparent}
+.editor .rich-editor-wrap .e82-toolbar button:hover{background:#eee;color:var(--ink)}
 .editor-uploading{opacity:.65;pointer-events:none}
 
 @media (max-width:860px){.writers,.covers,.tiles{grid-template-columns:repeat(2,1fr)}}
@@ -355,7 +357,7 @@ body.home .home-horse-stage{display:grid}
 
 <script type="module">
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import Quill from "https://cdn.jsdelivr.net/npm/quill@2.0.3/+esm";
+import { createEditor } from "https://82editor.com/cdn/v1.4.0/82editor.esm.js";
 import DOMPurify from "https://cdn.jsdelivr.net/npm/dompurify@3/+esm";
 
 const SUPABASE_URL = "https://abkboomskewfvadkaapc.supabase.co";
@@ -394,8 +396,8 @@ const showError = error => error?.message || "요청을 처리하지 못했습�
 const looksLikeHtml = value => /<\/?[a-z][\s\S]*>/i.test(String(value||""));
 const plainTextToHtml = value => String(value||"").split(/\n\s*\n/).filter(Boolean).map(part=>`<p>${esc(part).replace(/\n/g,"<br>")}</p>`).join("");
 const sanitizeBody = value => DOMPurify.sanitize(String(value||""),{
-  ALLOWED_TAGS:["p","br","h2","h3","strong","b","em","i","u","s","blockquote","ul","ol","li","a","img","span","sub","sup"],
-  ALLOWED_ATTR:["href","target","rel","src","alt","title","class"]
+  ALLOWED_TAGS:["p","br","div","h1","h2","h3","h4","h5","h6","strong","b","em","i","u","s","blockquote","ul","ol","li","a","img","span","sub","sup","mark","font","figure","figcaption","table","caption","colgroup","col","thead","tbody","tfoot","tr","th","td","hr","pre","code"],
+  ALLOWED_ATTR:["href","target","rel","src","srcset","alt","title","class","style","width","height","colspan","rowspan","scope","loading","data-table-wrap","data-checklist","data-checked"]
 });
 const storedBodyHtml = value => sanitizeBody(looksLikeHtml(value)?value:plainTextToHtml(value));
 
@@ -465,7 +467,7 @@ function issues(){return `<div class="pagehead"><h1>발행호</h1><p>공통감�
 function issue(id){const i=ISSUES.find(x=>x.id===String(id));if(!i)return notFound();const items=POSTS.filter(p=>p.issue===String(id));return `<div class="pagehead issuehead"><div><h1>${esc(issueName(i))}</h1><p>${esc(i.description)} · 글 ${items.length}편</p></div><a class="back" style="margin:0" href="#/issues">발행호 목록</a></div><div class="issue-view-switch" role="group" aria-label="글 보기 방식"><button type="button" data-issue-view="images" aria-pressed="true" aria-label="이미지로 보기" title="이미지로 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></button><button type="button" data-issue-view="texts" aria-pressed="false" aria-label="글로 보기" title="글로 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/></svg></button></div><div class="issue-images"><div class="tiles">${items.map(p=>{const w=W(p.w),picture=media(p);return `<a class="tile" href="#/post/${p.id}" aria-label="${esc(p.title)}, ${esc(w?.name||"")}">${picture?`<div class="img">${picture}<div class="cap"><h4>${esc(p.title)}</h4><span>${esc(w?.name||"필진 미지정")}</span></div></div><div class="below"><h4>${esc(p.title)}</h4><span>${esc(w?.name||"필진 미지정")}</span></div>`:`<div class="below no-image"><h4>${esc(p.title)}</h4><span>${esc(w?.name||"필진 미지정")}</span></div>`}</a>`;}).join("")}</div></div><div class="issue-texts is-hidden"><div class="issue-text-list">${items.map(p=>`<a class="issue-text-item" href="#/post/${p.id}"><span class="issue-text-title">${esc(p.title)}</span><span class="issue-text-author">${esc(W(p.w)?.name||"필진 미지정")}</span></a>`).join("")||"<p>아직 글이 없다.</p>"}</div></div>`;}
 function writers(){return `<div class="pagehead"><h1>필진</h1><p>공통감에 글을 쓰는 사람들</p></div>${WRITERS.length?`<div class="writers">${WRITERS.map(w=>{const n=POSTS.filter(p=>p.w===w.id).length;return `<a href="#/writer/${w.id}"><span class="initial">${esc(initial(w))}</span><h3>${esc(w.name)}</h3><p>${esc(w.field)}</p><span class="meta">쓴 글 ${n}편</span></a>`;}).join("")}</div>`:"<p>아직 등록된 필진이 없다.</p>"}<a class="writers-login" href="#/editor">${editorLoggedIn()?"편집실":"편집자 로그인"}</a>`;}
 function writer(id){const w=W(id);if(!w)return notFound();const mine=POSTS.filter(p=>p.w===w.id);return `<section class="profile"><span class="initial">${esc(initial(w))}</span><div><h1>${esc(w.name)}</h1><p class="field">${esc(w.field)}</p><p class="bio">${esc(w.bio)}</p></div></section><div class="histhead"><h2>쓴 글</h2><span class="meta">${mine.length}편</span></div>${mine.length?`<ul class="list">${mine.map(p=>row(p,false)).join("")}</ul>`:"<p>아직 쓴 글이 없다.</p>"}<a class="back" href="#/writers">필진 목록으로 돌아가기</a>`;}
-function post(id){const p=POSTS.find(x=>String(x.id)===String(id));if(!p)return notFound();const w=W(p.w),iss=ISSUES.find(i=>i.id===p.issue),cat=CATS[p.cat];const gallery=p.images.filter(src=>src!==p.image);return `<article class="post-page"><a class="cat" href="#/issue/${esc(iss?.id||"")}">${esc(issueName(iss))}</a> <span class="cat">· ${esc(cat?.ko||"미분류")}</span><h1>${esc(p.title)}</h1><p class="lede">${esc(p.sub)}</p><div class="byline meta"><a href="#/writer/${esc(w?.id||"")}">${esc(w?.name||"필진 미지정")}</a><span>${esc(p.date)}</span></div><div class="body">${bodyHtml(p)}</div>${gallery.length?`<div class="post-gallery">${gallery.map((src,i)=>`<figure><img src="${esc(src)}" alt="${esc(p.title)} 이미지 ${i+1}"></figure>`).join("")}</div>`:""}<a class="back" href="${p.cat==="program"?`#/program/${esc(p.program||"unassigned")}`:`#/issue/${esc(iss?.id||"")}`}">${p.cat==="program"?esc(PROGRAMS.find(g=>g.id===p.program)?.name||"미분류"):esc(issueName(iss))}로 돌아가기</a></article>`;}
+function post(id){const p=POSTS.find(x=>String(x.id)===String(id));if(!p)return notFound();const w=W(p.w),iss=ISSUES.find(i=>i.id===p.issue),cat=CATS[p.cat];const gallery=p.images.filter(src=>src!==p.image);return `<article class="post-page"><a class="cat" href="#/issue/${esc(iss?.id||"")}">${esc(issueName(iss))}</a> <span class="cat">· ${esc(cat?.ko||"미분류")}</span><h1>${esc(p.title)}</h1><p class="lede">${esc(p.sub)}</p><div class="byline meta"><a href="#/writer/${esc(w?.id||"")}">${esc(w?.name||"필진 미지정")}</a><span>${esc(p.date)}</span></div><div class="body e82-view">${bodyHtml(p)}</div>${gallery.length?`<div class="post-gallery">${gallery.map((src,i)=>`<figure><img src="${esc(src)}" alt="${esc(p.title)} 이미지 ${i+1}"></figure>`).join("")}</div>`:""}<a class="back" href="${p.cat==="program"?`#/program/${esc(p.program||"unassigned")}`:`#/issue/${esc(iss?.id||"")}`}">${p.cat==="program"?esc(PROGRAMS.find(g=>g.id===p.program)?.name||"미분류"):esc(issueName(iss))}로 돌아가기</a></article>`;}
 function about(){return `<div class="about"><div class="pagehead"><h1>공통감</h1><p>씨네꼼 비평웹진</p></div><p>공통감은 서울대학교 영화 동아리 씨네꼼이 펴내는 비평웹진이다. 매달 한 호씩, 여러 필진이 쓴 글을 묶어 발행한다.</p><dl><dt>발행</dt><dd>씨네꼼</dd><dt>필진</dt><dd>${WRITERS.map(w=>`<a href="#/writer/${w.id}" style="border-bottom:1px solid">${esc(w.name)}</a>`).join(", ")}</dd><dt>발행 주기</dt><dd>월간</dd><dt>분류</dt><dd>${Object.values(CATS).map(c=>esc(c.ko)).join(", ")}</dd></dl><a class="about-editor-link" href="#/editor">편집실</a></div>`;}
 function notFound(){return `<p>찾는 페이지가 없다. <a href="#/" style="border-bottom:1px solid">처음으로 가기</a></p>`;}
 
@@ -486,7 +488,7 @@ function editorShell(current,content){
 function editorPostForm(editId){
   const editing=editId?POSTS.find(p=>String(p.id)===String(editId)):null,today=new Date().toISOString().slice(0,10).replaceAll("-",".");
   const p=editing||{title:"",sub:"",body:"",w:WRITERS[0]?.id||"",cat:Object.keys(CATS)[0]||"",issue:ISSUES[0]?.id||"",date:today,image:"",images:[],imageRecords:[]};
-  return `<section class="editor-panel editor-section"><h2>${editing?"글 수정":"새 글 작성"}</h2><form id="postForm" data-id="${editing?editing.id:""}"><label>제목<input name="title" value="${esc(p.title)}" required></label><label>부제 또는 소개문<input name="sub" value="${esc(p.sub)}"></label><div class="editor-field"><span class="editor-field-label">본문</span><div class="quill-wrap"><div id="articleEditor">${storedBodyHtml(p.body)}</div></div><span class="upload-help">상단 도구로 제목, 굵게, 기울임, 인용, 목록, 정렬, 링크와 본문 이미지를 넣을 수 있습니다.</span></div><label>필진<select name="writer" required>${WRITERS.map(w=>`<option value="${w.id}" ${w.id===p.w?"selected":""}>${esc(w.name)}</option>`).join("")}</select></label><label>카테고리<select name="category" required>${Object.entries(CATS).map(([slug,c])=>`<option value="${esc(slug)}" ${slug===p.cat?"selected":""}>${esc(c.ko)}</option>`).join("")}</select></label><label id="postProgramField" ${p.cat==="program"?"":"hidden"}>프로그램 소분류<select name="program" ${p.cat==="program"?"":"disabled"}><option value="">미분류</option>${PROGRAMS.map(g=>`<option value="${esc(g.id)}" ${g.id===p.program?"selected":""}>${esc(g.name)}</option>`).join("")}</select></label><label>발행호<select name="issue" required>${ISSUES.map(i=>`<option value="${i.id}" ${i.id===p.issue?"selected":""}>${esc(i.title)}</option>`).join("")}</select></label><label>발행일<input name="date" value="${esc(p.date||today)}" placeholder="2026.09.22" required></label><label>대표·갤러리 이미지 파일<input name="images" type="file" accept="image/*" multiple></label><span class="upload-help">여러 파일을 한 번에 선택할 수 있습니다. 첫 번째 이미지는 대표 이미지로 사용됩니다. 본문 중간 이미지는 위 에디터의 이미지 버튼을 사용하세요.</span>${p.imageRecords?.length?`<div class="upload-grid">${p.imageRecords.map(x=>`<label><img src="${esc(x.public_url)}" alt="현재 이미지"><span><input type="checkbox" name="removeImage" value="${x.id}"> 삭제</span></label>`).join("")}</div>`:""}<label>대표 이미지 외부 URL <span style="font-weight:400">(선택)</span><input name="image" type="url" value="${p.image&&!p.images.includes(p.image)?esc(p.image):""}" placeholder="https://..."></label><div class="editor-actions"><button class="primary" type="submit">${editing?"수정 저장":"글 게시"}</button><a class="inline" href="#/editor/posts">취소</a></div><p class="status" role="status"></p></form></section>`;
+  return `<section class="editor-panel editor-section"><h2>${editing?"글 수정":"새 글 작성"}</h2><form id="postForm" data-id="${editing?editing.id:""}"><label>제목<input name="title" value="${esc(p.title)}" required></label><label>부제 또는 소개문<input name="sub" value="${esc(p.sub)}"></label><div class="editor-field"><span class="editor-field-label">본문</span><div class="rich-editor-wrap"><textarea id="articleEditor">${esc(storedBodyHtml(p.body))}</textarea></div><span class="upload-help">한글에서 복사해 붙여넣으면 글자·문단 서식과 표를 가져옵니다. 이미지가 빠지면 이미지 도구로 파일을 넣어주세요. 저장하면 본문 이미지는 서버에 업로드됩니다.</span></div><label>필진<select name="writer" required>${WRITERS.map(w=>`<option value="${w.id}" ${w.id===p.w?"selected":""}>${esc(w.name)}</option>`).join("")}</select></label><label>카테고리<select name="category" required>${Object.entries(CATS).map(([slug,c])=>`<option value="${esc(slug)}" ${slug===p.cat?"selected":""}>${esc(c.ko)}</option>`).join("")}</select></label><label id="postProgramField" ${p.cat==="program"?"":"hidden"}>프로그램 소분류<select name="program" ${p.cat==="program"?"":"disabled"}><option value="">미분류</option>${PROGRAMS.map(g=>`<option value="${esc(g.id)}" ${g.id===p.program?"selected":""}>${esc(g.name)}</option>`).join("")}</select></label><label>발행호<select name="issue" required>${ISSUES.map(i=>`<option value="${i.id}" ${i.id===p.issue?"selected":""}>${esc(i.title)}</option>`).join("")}</select></label><label>발행일<input name="date" value="${esc(p.date||today)}" placeholder="2026.09.22" required></label><label>대표·갤러리 이미지 파일<input name="images" type="file" accept="image/*" multiple></label><span class="upload-help">여러 파일을 한 번에 선택할 수 있습니다. 첫 번째 이미지는 대표 이미지로 사용됩니다. 본문 중간 이미지는 위 에디터의 이미지 도구를 사용하세요.</span>${p.imageRecords?.length?`<div class="upload-grid">${p.imageRecords.map(x=>`<label><img src="${esc(x.public_url)}" alt="현재 이미지"><span><input type="checkbox" name="removeImage" value="${x.id}"> 삭제</span></label>`).join("")}</div>`:""}<label>대표 이미지 외부 URL <span style="font-weight:400">(선택)</span><input name="image" type="url" value="${p.image&&!p.images.includes(p.image)?esc(p.image):""}" placeholder="https://..."></label><div class="editor-actions"><button class="primary" type="submit">${editing?"수정 저장":"글 게시"}</button><a class="inline" href="#/editor/posts">취소</a></div><p class="status" role="status"></p></form></section>`;
 }
 function editorIssueDesign(){return `<section class="editor-panel editor-section"><h2>발행호 디자인</h2><p class="editor-note">표지 사진과 크롭 설정은 발행호 정보에 저장되어 방문자에게도 표시됩니다. 사진은 가운데에 배치됩니다.</p>${ISSUES.map(i=>{const d=designFor(i.id);return `<form class="editor-mini issue-design-form" data-id="${esc(i.id)}"><h3>${esc(issueName(i))}</h3><label>표지 사진<input name="photo" type="file" accept="image/*"></label><span class="upload-help">선택한 사진은 표지 중앙에 들어갑니다. 이미지 파일은 20MB 이하로 선택하세요.</span><div class="issue-design-preview issue-cover-frame">${coverSheet(i,d)}</div><label>가로 위치<input name="x" type="range" min="0" max="100" value="${Number(d.x)}"></label><label>세로 위치<input name="y" type="range" min="0" max="100" value="${Number(d.y)}"></label><label>확대 / 크롭<input name="zoom" type="range" min="100" max="220" value="${Number(d.zoom)}"></label><div class="editor-actions"><button class="primary" type="submit">표지 설정 저장</button><button class="clear-design" type="button">표지 사진 지우기</button></div><p class="status" role="status"></p></form>`}).join("")||"<p>먼저 발행호를 추가하세요.</p>"}</section>`;}
 function editor(view="",editId=null){
@@ -501,7 +503,7 @@ function editor(view="",editId=null){
   if(view==="programs")return editorShell("programs",editorPrograms());
   if(view==="design")return editorShell("design",editorIssueDesign());
   if(view==="categories")return editorShell("categories",`<section class="editor-panel editor-section"><h2>카테고리 관리</h2>${Object.entries(CATS).map(([slug,c])=>`<form class="editor-mini category-form" data-id="${c.id}"><h3>${esc(c.ko)}</h3><label>표시 이름<input name="name" value="${esc(c.ko)}" required></label><button type="submit">카테고리 저장</button></form>`).join("")}<form id="categoryAddForm" class="editor-mini"><h3>카테고리 추가</h3><label>영문 주소<input name="slug" pattern="[a-z0-9-]+" required></label><label>표시 이름<input name="name" required></label><button type="submit">카테고리 추가</button></form></section><section class="editor-panel editor-section"><h2>발행호 추가</h2><form id="issueAddForm" class="editor-mini"><label>연도<input name="year" type="number" min="2000" max="2100" required></label><label>월<input name="month" type="number" min="1" max="12" required></label><label>호수<input name="vol" type="number" min="1" required></label><button type="submit">발행호 추가</button></form></section><section class="editor-panel editor-section"><h2>데이터 백업</h2><button id="exportBtn" type="button">JSON 백업 내려받기</button></section>`);
-  return editorShell("",`<div class="editor-home-grid"><a class="editor-home-card" href="#/editor/new"><h2>새 글 작성</h2><p>Quill 편집기로 새 글과 본문 이미지를 작성합니다.</p></a><a class="editor-home-card" href="#/editor/posts"><h2>기존 글</h2><p>게시된 글을 찾아 수정하거나 삭제합니다.</p></a><a class="editor-home-card" href="#/editor/writers"><h2>필진 관리</h2><p>필진 이름, 분야와 소개를 관리합니다.</p></a><a class="editor-home-card" href="#/editor/categories"><h2>카테고리 관리</h2><p>카테고리와 발행호를 추가하고 백업을 내려받습니다.</p></a><a class="editor-home-card" href="#/editor/programs"><h2>프로그램 관리</h2><p>프로그램 소분류를 만들고 이름을 수정합니다.</p></a><a class="editor-home-card" href="#/editor/design"><h2>발행호 디자인</h2><p>발행호 표지 사진과 크롭 위치를 설정합니다.</p></a></div>`);
+  return editorShell("",`<div class="editor-home-grid"><a class="editor-home-card" href="#/editor/new"><h2>새 글 작성</h2><p>한글 문서 붙여넣기와 본문 이미지 업로드를 지원하는 에디터로 작성합니다.</p></a><a class="editor-home-card" href="#/editor/posts"><h2>기존 글</h2><p>게시된 글을 찾아 수정하거나 삭제합니다.</p></a><a class="editor-home-card" href="#/editor/writers"><h2>필진 관리</h2><p>필진 이름, 분야와 소개를 관리합니다.</p></a><a class="editor-home-card" href="#/editor/categories"><h2>카테고리 관리</h2><p>카테고리와 발행호를 추가하고 백업을 내려받습니다.</p></a><a class="editor-home-card" href="#/editor/programs"><h2>프로그램 관리</h2><p>프로그램 소분류를 만들고 이름을 수정합니다.</p></a><a class="editor-home-card" href="#/editor/design"><h2>발행호 디자인</h2><p>발행호 표지 사진과 크롭 위치를 설정합니다.</p></a></div>`);
 }
 
 async function prepareImage(file){
@@ -518,22 +520,6 @@ async function uploadInlineImage(file){
   const {error}=await db.storage.from(IMAGE_BUCKET).upload(path,original.body,{contentType:original.contentType,upsert:false});
   if(error)throw error;
   return db.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
-}
-function selectInlineImage(quill,form){
-  const input=document.createElement("input");
-  input.type="file";input.accept="image/*";
-  input.onchange=async()=>{
-    const file=input.files?.[0];if(!file)return;
-    const status=form.querySelector(".status"),wrap=form.querySelector(".quill-wrap"),submit=form.querySelector('button[type="submit"]');
-    status.textContent="본문 이미지를 업로드하고 있습니다…";wrap.classList.add("editor-uploading");submit.disabled=true;
-    try{
-      const url=await uploadInlineImage(file),range=quill.getSelection(true)||{index:quill.getLength()-1};
-      quill.insertEmbed(range.index,"image",url,"user");
-      quill.setSelection(range.index+1,0,"silent");status.textContent="본문 이미지를 삽입했습니다.";
-    }catch(error){status.textContent=showError(error);}
-    finally{wrap.classList.remove("editor-uploading");submit.disabled=false;}
-  };
-  input.click();
 }
 async function uploadImages(postId,files,startOrder){
   const rows=[];
@@ -563,26 +549,32 @@ async function bindEditor(){
   if(form){
    const syncProgramField=()=>{const active=form.elements.category.value==="program";document.getElementById("postProgramField").hidden=!active;form.elements.program.disabled=!active;};
    form.elements.category.addEventListener("change",syncProgramField);syncProgramField();
-   const quill=new Quill("#articleEditor",{
-    theme:"snow",
+   const articleEditor=createEditor("#articleEditor",{
+    toolbar:"undo redo | heading fontFamily fontSize lineHeight | bold italic underline strike color highlight clearFormat | alignMenu | bulletList orderedList | blockquote link image table",
+    language:"ko",
     placeholder:"본문을 입력하세요.",
-    modules:{toolbar:[
-      [{header:[2,3,false]}],
-      ["bold","italic","underline","strike"],
-      ["blockquote"],
-      [{list:"ordered"},{list:"bullet"}],
-      [{align:[]}],
-      ["link","image"],
-      ["clean"]
-    ]}
-  });
-   quill.getModule("toolbar").addHandler("image",()=>selectInlineImage(quill,form));
+    height:420,
+    pasteMode:"clean",
+    imageMaxSize:20*1024*1024,
+    uploadImage:file=>uploadInlineImage(file),
+    telemetry:false,
+    contentStyle:`
+      font-family:"Noto Serif KR","Nanum Myeongjo","AppleMyungjo",serif;
+      font-size:1rem;
+      line-height:1.85;
+      color:#000;
+      p { margin:0 0 1em; }
+      img { max-width:100%; height:auto; }
+      table { max-width:100%; border-collapse:collapse; }
+      th, td { padding:.3em .45em; }
+    `
+   });
    form.onsubmit=async e=>{
     e.preventDefault();const form=e.currentTarget,f=new FormData(form),status=form.querySelector(".status"),submit=form.querySelector('button[type="submit"]');submit.disabled=true;status.textContent="글을 저장하고 있습니다…";
     try{
       const existing=POSTS.find(p=>String(p.id)===form.dataset.id),category=CATS[f.get("category")],date=String(f.get("date")).replaceAll(".","-");
-      if(!quill.getText().trim()&&!quill.root.querySelector("img"))throw new Error("본문을 입력하세요.");
-      const content=sanitizeBody(quill.getSemanticHTML()).trim();
+       if(articleEditor.isEmpty())throw new Error("본문을 입력하세요.");
+       const content=sanitizeBody(articleEditor.getHTML()).trim();
       const base={title:String(f.get("title")).trim(),excerpt:String(f.get("sub")).trim(),content,author_id:f.get("writer"),category_id:selectedPostCategory(String(f.get("category")),String(f.get("program")||"")),issue_id:Number(f.get("issue")),published_at:new Date(`${date}T00:00:00+09:00`).toISOString(),status:"published",updated_at:new Date().toISOString()};
       let postId=existing?.id;
       if(existing){const {error}=await db.from("posts").update(base).eq("id",postId);if(error)throw error;}
