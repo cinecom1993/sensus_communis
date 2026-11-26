@@ -640,7 +640,8 @@ async function bindEditor(){
       try{
         if(!file.name.toLowerCase().endsWith(".hwpx"))throw new Error("한글에서 HWPX 형식으로 저장한 파일을 선택하세요.");
         if(file.size>MAX_HWPX_SIZE)throw new Error("HWPX 파일은 30MB 이하로 선택하세요.");
-        const {default:HwpxReader}=await import("https://cdn.jsdelivr.net/npm/hwp-convert@1.13.0/dist/browser/hwp-convert.browser.mjs");
+        const hwpModule=await import("https://cdn.jsdelivr.net/npm/hwp-convert@1.13.0/dist/browser/hwp-convert.browser.mjs"),HwpxReader=[hwpModule.HwpxReader,hwpModule.default?.HwpxReader,hwpModule.default?.default,hwpModule.default].find(value=>typeof value==="function");
+        if(typeof HwpxReader!=="function")throw new Error(`HWPX 변환기에서 HwpxReader 생성자를 찾지 못했습니다. 확인된 내보내기: ${Object.keys(hwpModule).join(", ")||"없음"}`);
         const reader=new HwpxReader();await reader.loadFromArrayBuffer(await file.arrayBuffer());
         const converted=await reader.extractHtml({embedImages:true,renderImages:true,renderTables:true,renderStyles:true}),normalized=await normalizeHwpxHtmlImages(converted);
         const clean=sanitizeBody(normalized).trim(),parsed=new DOMParser().parseFromString(clean,"text/html");
