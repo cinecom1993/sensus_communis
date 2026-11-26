@@ -208,6 +208,24 @@ footer .bar{font-size:.8rem}
 .editor .rich-editor-wrap .e82-toolbar button{width:auto;min-width:28px;border-radius:0;padding:4px;background:transparent}
 .editor .rich-editor-wrap .e82-toolbar button:hover{background:#eee;color:var(--ink)}
 .editor-uploading{opacity:.65;pointer-events:none}
+.hwpx-importer{margin:12px 0 4px;border:1px solid var(--ink);padding:12px 14px;background:#fff}
+.hwpx-import-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hwpx-import-row label{margin:0!important}
+.hwpx-import-row input[type=file]{width:auto;max-width:100%;margin-top:6px}
+.hwpx-importer p{margin:8px 0 0;font-size:.78rem;line-height:1.6}
+.hwpx-status{font-size:.8rem}
+.hwpx-source-option{display:flex!important;align-items:center;gap:7px;margin:10px 0 0!important;font-weight:400!important}
+.hwpx-source-option input{flex:0 0 auto}
+.hwpx-preview-dialog{width:min(900px,calc(100% - 24px));max-width:900px;max-height:88vh;border:1px solid var(--ink);padding:20px;color:var(--ink);background:var(--paper)}
+.hwpx-preview-dialog::backdrop{background:rgba(0,0,0,.58)}
+.hwpx-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.hwpx-dialog-head h3{font-family:var(--serif);margin:0}
+.hwpx-dialog-head button{width:auto!important}
+.hwpx-preview{max-height:62vh;overflow:auto;border:1px solid var(--ink);padding:20px;margin:12px 0;overflow-wrap:anywhere}
+.hwpx-preview img{max-width:100%;height:auto}
+.hwpx-preview table{max-width:100%;border-collapse:collapse}
+.hwpx-preview td,.hwpx-preview th{padding:.3em .45em}
+.hwpx-preview .page{max-width:100%;margin:0 auto}
 
 @media (max-width:860px){.writers,.covers,.tiles{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:760px){
@@ -364,6 +382,8 @@ const SUPABASE_URL = "https://abkboomskewfvadkaapc.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_I_mGGqncIBxDLz6ggAbihQ_YQg7rCCB";
 const EDITOR_EMAIL = "cinecom1993@proton.me";
 const IMAGE_BUCKET = "article-images";
+const DOCUMENT_BUCKET = "article-documents";
+const MAX_HWPX_SIZE = 30 * 1024 * 1024;
 const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession:true, autoRefreshToken:true, detectSessionInUrl:false }
 });
@@ -488,7 +508,7 @@ function editorShell(current,content){
 function editorPostForm(editId){
   const editing=editId?POSTS.find(p=>String(p.id)===String(editId)):null,today=new Date().toISOString().slice(0,10).replaceAll("-",".");
   const p=editing||{title:"",sub:"",body:"",w:WRITERS[0]?.id||"",cat:Object.keys(CATS)[0]||"",issue:ISSUES[0]?.id||"",date:today,image:"",images:[],imageRecords:[]};
-  return `<section class="editor-panel editor-section"><h2>${editing?"글 수정":"새 글 작성"}</h2><form id="postForm" data-id="${editing?editing.id:""}"><label>제목<input name="title" value="${esc(p.title)}" required></label><label>부제 또는 소개문<input name="sub" value="${esc(p.sub)}"></label><div class="editor-field"><span class="editor-field-label">본문</span><div class="rich-editor-wrap"><textarea id="articleEditor">${esc(storedBodyHtml(p.body))}</textarea></div><span class="upload-help">한글에서 복사해 붙여넣으면 글자·문단 서식과 표를 가져옵니다. 이미지가 빠지면 이미지 도구로 파일을 넣어주세요. 저장하면 본문 이미지는 서버에 업로드됩니다.</span></div><label>필진<select name="writer" required>${WRITERS.map(w=>`<option value="${w.id}" ${w.id===p.w?"selected":""}>${esc(w.name)}</option>`).join("")}</select></label><label>카테고리<select name="category" required>${Object.entries(CATS).map(([slug,c])=>`<option value="${esc(slug)}" ${slug===p.cat?"selected":""}>${esc(c.ko)}</option>`).join("")}</select></label><label id="postProgramField" ${p.cat==="program"?"":"hidden"}>프로그램 소분류<select name="program" ${p.cat==="program"?"":"disabled"}><option value="">미분류</option>${PROGRAMS.map(g=>`<option value="${esc(g.id)}" ${g.id===p.program?"selected":""}>${esc(g.name)}</option>`).join("")}</select></label><label>발행호<select name="issue" required>${ISSUES.map(i=>`<option value="${i.id}" ${i.id===p.issue?"selected":""}>${esc(i.title)}</option>`).join("")}</select></label><label>발행일<input name="date" value="${esc(p.date||today)}" placeholder="2026.09.22" required></label><label>대표·갤러리 이미지 파일<input name="images" type="file" accept="image/*" multiple></label><span class="upload-help">여러 파일을 한 번에 선택할 수 있습니다. 첫 번째 이미지는 대표 이미지로 사용됩니다. 본문 중간 이미지는 위 에디터의 이미지 도구를 사용하세요.</span>${p.imageRecords?.length?`<div class="upload-grid">${p.imageRecords.map(x=>`<label><img src="${esc(x.public_url)}" alt="현재 이미지"><span><input type="checkbox" name="removeImage" value="${x.id}"> 삭제</span></label>`).join("")}</div>`:""}<label>대표 이미지 외부 URL <span style="font-weight:400">(선택)</span><input name="image" type="url" value="${p.image&&!p.images.includes(p.image)?esc(p.image):""}" placeholder="https://..."></label><div class="editor-actions"><button class="primary" type="submit">${editing?"수정 저장":"글 게시"}</button><a class="inline" href="#/editor/posts">취소</a></div><p class="status" role="status"></p></form></section>`;
+  return `<section class="editor-panel editor-section"><h2>${editing?"글 수정":"새 글 작성"}</h2><form id="postForm" data-id="${editing?editing.id:""}"><label>제목<input name="title" value="${esc(p.title)}" required></label><label>부제 또는 소개문<input name="sub" value="${esc(p.sub)}"></label><div class="editor-field"><span class="editor-field-label">본문</span><div class="rich-editor-wrap"><textarea id="articleEditor">${esc(storedBodyHtml(p.body))}</textarea></div><div class="hwpx-importer"><div class="hwpx-import-row"><label>HWPX 문서 가져오기<input id="hwpxFile" type="file" accept=".hwpx,application/vnd.hancom.hwpx"></label><span id="hwpxStatus" class="hwpx-status" role="status"></span></div><p>한글에서 파일을 HWPX 형식으로 저장한 뒤 업로드하세요. 변환된 표·그림·글을 먼저 미리 보고 본문에 적용합니다.</p><label class="hwpx-source-option"><input id="keepHwpxOriginal" type="checkbox" disabled> 원본 HWPX도 보관하고 글 하단에 공개 다운로드 링크 추가</label><p>원본 보관 기능은 Supabase Storage에 공개 버킷 <code>article-documents</code>가 있어야 합니다.</p></div><dialog id="hwpxPreviewDialog" class="hwpx-preview-dialog"><div class="hwpx-dialog-head"><h3>한글 문서 변환 미리보기</h3><button id="hwpxClose" type="button">닫기</button></div><p>기존 본문은 미리보기에서 “본문에 적용”을 누를 때 교체됩니다. 표와 이미지 배치가 원본과 다른지 확인하세요.</p><div id="hwpxPreview" class="hwpx-preview"></div><div class="editor-actions"><button id="hwpxApply" class="primary" type="button">본문에 적용</button><button id="hwpxCancel" type="button">취소</button></div><p id="hwpxPreviewStatus" class="status" role="status"></p></dialog><span class="upload-help">한글에서 복사해 붙여넣으면 글자·문단 서식과 표를 가져옵니다. 이미지가 빠지면 이미지 도구로 파일을 넣어주세요. 저장하면 본문 이미지는 서버에 업로드됩니다.</span></div><label>필진<select name="writer" required>${WRITERS.map(w=>`<option value="${w.id}" ${w.id===p.w?"selected":""}>${esc(w.name)}</option>`).join("")}</select></label><label>카테고리<select name="category" required>${Object.entries(CATS).map(([slug,c])=>`<option value="${esc(slug)}" ${slug===p.cat?"selected":""}>${esc(c.ko)}</option>`).join("")}</select></label><label id="postProgramField" ${p.cat==="program"?"":"hidden"}>프로그램 소분류<select name="program" ${p.cat==="program"?"":"disabled"}><option value="">미분류</option>${PROGRAMS.map(g=>`<option value="${esc(g.id)}" ${g.id===p.program?"selected":""}>${esc(g.name)}</option>`).join("")}</select></label><label>발행호<select name="issue" required>${ISSUES.map(i=>`<option value="${i.id}" ${i.id===p.issue?"selected":""}>${esc(i.title)}</option>`).join("")}</select></label><label>발행일<input name="date" value="${esc(p.date||today)}" placeholder="2026.09.22" required></label><label>대표·갤러리 이미지 파일<input name="images" type="file" accept="image/*" multiple></label><span class="upload-help">여러 파일을 한 번에 선택할 수 있습니다. 첫 번째 이미지는 대표 이미지로 사용됩니다. 본문 중간 이미지는 위 에디터의 이미지 도구를 사용하세요.</span>${p.imageRecords?.length?`<div class="upload-grid">${p.imageRecords.map(x=>`<label><img src="${esc(x.public_url)}" alt="현재 이미지"><span><input type="checkbox" name="removeImage" value="${x.id}"> 삭제</span></label>`).join("")}</div>`:""}<label>대표 이미지 외부 URL <span style="font-weight:400">(선택)</span><input name="image" type="url" value="${p.image&&!p.images.includes(p.image)?esc(p.image):""}" placeholder="https://..."></label><div class="editor-actions"><button class="primary" type="submit">${editing?"수정 저장":"글 게시"}</button><a class="inline" href="#/editor/posts">취소</a></div><p class="status" role="status"></p></form></section>`;
 }
 function editorIssueDesign(){return `<section class="editor-panel editor-section"><h2>발행호 디자인</h2><p class="editor-note">표지 사진과 크롭 설정은 발행호 정보에 저장되어 방문자에게도 표시됩니다. 사진은 가운데에 배치됩니다.</p>${ISSUES.map(i=>{const d=designFor(i.id);return `<form class="editor-mini issue-design-form" data-id="${esc(i.id)}"><h3>${esc(issueName(i))}</h3><label>표지 사진<input name="photo" type="file" accept="image/*"></label><span class="upload-help">선택한 사진은 표지 중앙에 들어갑니다. 이미지 파일은 20MB 이하로 선택하세요.</span><div class="issue-design-preview issue-cover-frame">${coverSheet(i,d)}</div><label>가로 위치<input name="x" type="range" min="0" max="100" value="${Number(d.x)}"></label><label>세로 위치<input name="y" type="range" min="0" max="100" value="${Number(d.y)}"></label><label>확대 / 크롭<input name="zoom" type="range" min="100" max="220" value="${Number(d.zoom)}"></label><div class="editor-actions"><button class="primary" type="submit">표지 설정 저장</button><button class="clear-design" type="button">표지 사진 지우기</button></div><p class="status" role="status"></p></form>`}).join("")||"<p>먼저 발행호를 추가하세요.</p>"}</section>`;}
 function editor(view="",editId=null){
@@ -514,12 +534,55 @@ async function prepareImage(file){
   if(!extension)throw new Error(`${file.name}: JPG, PNG, WebP, GIF 파일만 올릴 수 있습니다.`);
   return {body:file,extension,contentType:file.type};
 }
-async function uploadInlineImage(file){
+async function uploadInlineImageRecord(file){
   const original=await prepareImage(file);
   const path=`inline/${EDITOR_USER.id}/${Date.now()}-${crypto.randomUUID()}.${original.extension}`;
   const {error}=await db.storage.from(IMAGE_BUCKET).upload(path,original.body,{contentType:original.contentType,upsert:false});
   if(error)throw error;
-  return db.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+  return {path,url:db.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl};
+}
+async function uploadInlineImage(file){
+  return (await uploadInlineImageRecord(file)).url;
+}
+async function normalizeHwpxImage(blob){
+  if(["image/jpeg","image/png","image/webp","image/gif"].includes(blob.type.toLowerCase()))return blob;
+  if(["image/bmp","image/x-ms-bmp"].includes(blob.type.toLowerCase())){
+    const bitmap=await createImageBitmap(blob),canvas=document.createElement("canvas");
+    canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.getContext("2d").drawImage(bitmap,0,0);bitmap.close();
+    const png=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!png)throw new Error("HWPX 그림을 PNG로 바꾸지 못했습니다.");return png;
+  }
+  throw new Error(`지원하지 않는 HWPX 그림 형식입니다: ${blob.type||"알 수 없음"}`);
+}
+async function normalizeHwpxHtmlImages(html){
+  const doc=new DOMParser().parseFromString(String(html||""),"text/html");
+  for(const img of doc.querySelectorAll("img")){
+    const src=img.getAttribute("src")||"";if(!/^data:image\//i.test(src))throw new Error("문서의 그림을 추출하지 못했습니다. HWPX로 다시 저장한 뒤 시도해 주세요.");
+    const response=await fetch(src);if(!response.ok)throw new Error("HWPX 안의 그림 데이터를 읽지 못했습니다.");
+    const original=await response.blob(),normalized=await normalizeHwpxImage(original);
+    if(normalized!==original){img.src=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("그림을 변환하지 못했습니다."));reader.readAsDataURL(normalized);});}
+  }
+  return doc.body.innerHTML;
+}
+async function uploadHwpxImages(html){
+  const doc=new DOMParser().parseFromString(String(html||""),"text/html"),images=[...doc.querySelectorAll("img")],cache=new Map(),uploadedPaths=[];
+  try{
+    for(let i=0;i<images.length;i++){
+      const img=images[i],src=img.getAttribute("src")||"";
+      if(!/^data:image\//i.test(src))throw new Error("문서의 그림을 추출하지 못했습니다. HWPX로 다시 저장한 뒤 시도해 주세요.");
+      if(cache.has(src)){img.src=cache.get(src);continue;}
+      const response=await fetch(src);if(!response.ok)throw new Error("HWPX 안의 그림 데이터를 읽지 못했습니다.");
+      const normalized=await normalizeHwpxImage(await response.blob()),file=new File([normalized],`hwpx-image-${i+1}`,{type:normalized.type});
+      const uploaded=await uploadInlineImageRecord(file);cache.set(src,uploaded.url);uploadedPaths.push(uploaded.path);img.src=uploaded.url;
+    }
+    return doc.body.innerHTML;
+  }catch(error){if(uploadedPaths.length)await db.storage.from(IMAGE_BUCKET).remove(uploadedPaths);throw error;}
+}
+async function uploadHwpxSource(file){
+  if(file.size>MAX_HWPX_SIZE)throw new Error("원본 HWPX 파일은 30MB 이하로 선택하세요.");
+  const path=`source-documents/${EDITOR_USER.id}/${Date.now()}-${crypto.randomUUID()}.hwpx`;
+  const {error}=await db.storage.from(DOCUMENT_BUCKET).upload(path,file,{contentType:"application/hwp+zip",upsert:false});
+  if(error)throw error;
+  return {path,url:db.storage.from(DOCUMENT_BUCKET).getPublicUrl(path).data.publicUrl};
 }
 async function uploadImages(postId,files,startOrder){
   const rows=[];
@@ -569,16 +632,45 @@ async function bindEditor(){
       th, td { padding:.3em .45em; }
     `
    });
+    let hwpxPreviewHtml="",hwpxPreviewFile=null,importedHwpxFile=null;
+    const hwpxInput=form.querySelector("#hwpxFile"),hwpxStatus=form.querySelector("#hwpxStatus"),previewDialog=form.querySelector("#hwpxPreviewDialog"),preview=form.querySelector("#hwpxPreview"),previewStatus=form.querySelector("#hwpxPreviewStatus"),applyHwpx=form.querySelector("#hwpxApply"),keepHwpxOriginal=form.querySelector("#keepHwpxOriginal");
+    hwpxInput.addEventListener("change",async()=>{
+      const file=hwpxInput.files?.[0];if(!file)return;
+      hwpxStatus.textContent="HWPX를 읽고 표·그림·서식을 변환하고 있습니다…";hwpxInput.disabled=true;
+      try{
+        if(!file.name.toLowerCase().endsWith(".hwpx"))throw new Error("한글에서 HWPX 형식으로 저장한 파일을 선택하세요.");
+        if(file.size>MAX_HWPX_SIZE)throw new Error("HWPX 파일은 30MB 이하로 선택하세요.");
+        const {default:HwpxReader}=await import("https://cdn.jsdelivr.net/npm/hwp-convert@1.13.0/dist/browser/hwp-convert.browser.mjs");
+        const reader=new HwpxReader();await reader.loadFromArrayBuffer(await file.arrayBuffer());
+        const converted=await reader.extractHtml({embedImages:true,renderImages:true,renderTables:true,renderStyles:true}),normalized=await normalizeHwpxHtmlImages(converted);
+        const clean=sanitizeBody(normalized).trim(),parsed=new DOMParser().parseFromString(clean,"text/html");
+        if(!parsed.body.textContent.trim()&&!parsed.querySelector("img,table"))throw new Error("문서에서 본문 내용을 찾지 못했습니다.");
+        hwpxPreviewHtml=clean;hwpxPreviewFile=file;preview.innerHTML=clean;previewStatus.textContent="";previewDialog.showModal();hwpxStatus.textContent="변환이 끝났습니다. 미리보기에서 배치를 확인하세요.";
+      }catch(err){hwpxStatus.textContent=showError(err);}
+      finally{hwpxInput.value="";hwpxInput.disabled=false;}
+    });
+    const closeHwpxPreview=()=>{if(previewDialog.open)previewDialog.close();};
+    form.querySelector("#hwpxClose").onclick=closeHwpxPreview;form.querySelector("#hwpxCancel").onclick=closeHwpxPreview;
+    applyHwpx.onclick=async()=>{
+      if(!hwpxPreviewHtml)return;applyHwpx.disabled=true;previewStatus.textContent="그림을 Supabase에 올리고 본문에 적용하고 있습니다…";
+      try{
+        const uploadedHtml=await uploadHwpxImages(hwpxPreviewHtml);
+        articleEditor.setHTML(sanitizeBody(uploadedHtml));importedHwpxFile=hwpxPreviewFile;keepHwpxOriginal.disabled=!importedHwpxFile;keepHwpxOriginal.checked=false;
+        hwpxStatus.textContent="문서 본문을 적용했습니다. 게시 전에 에디터에서 결과를 확인하세요.";hwpxPreviewHtml="";hwpxPreviewFile=null;closeHwpxPreview();articleEditor.focus();
+      }catch(err){previewStatus.textContent=showError(err);}
+      finally{applyHwpx.disabled=false;}
+    };
    form.onsubmit=async e=>{
-    e.preventDefault();const form=e.currentTarget,f=new FormData(form),status=form.querySelector(".status"),submit=form.querySelector('button[type="submit"]');submit.disabled=true;status.textContent="글을 저장하고 있습니다…";
+     e.preventDefault();const form=e.currentTarget,f=new FormData(form),status=form.querySelector(".status"),submit=form.querySelector('button[type="submit"]');submit.disabled=true;status.textContent="글을 저장하고 있습니다…";let uploadedSourcePath=null,contentSaved=false;
     try{
       const existing=POSTS.find(p=>String(p.id)===form.dataset.id),category=CATS[f.get("category")],date=String(f.get("date")).replaceAll(".","-");
        if(articleEditor.isEmpty())throw new Error("본문을 입력하세요.");
-       const content=sanitizeBody(articleEditor.getHTML()).trim();
+        let content=sanitizeBody(articleEditor.getHTML()).trim();
+        if(keepHwpxOriginal.checked&&importedHwpxFile){const source=await uploadHwpxSource(importedHwpxFile);uploadedSourcePath=source.path;content+=`<p class="hwpx-source-link"><strong>원본 문서:</strong> <a href="${esc(source.url)}" target="_blank" rel="noopener">HWPX 파일 내려받기</a></p>`;}
       const base={title:String(f.get("title")).trim(),excerpt:String(f.get("sub")).trim(),content,author_id:f.get("writer"),category_id:selectedPostCategory(String(f.get("category")),String(f.get("program")||"")),issue_id:Number(f.get("issue")),published_at:new Date(`${date}T00:00:00+09:00`).toISOString(),status:"published",updated_at:new Date().toISOString()};
       let postId=existing?.id;
-      if(existing){const {error}=await db.from("posts").update(base).eq("id",postId);if(error)throw error;}
-      else{const slug=`${slugify(base.title)}-${Date.now().toString(36)}`;const {data,error}=await db.from("posts").insert({...base,slug}).select("id").single();if(error)throw error;postId=data.id;}
+       if(existing){const {error}=await db.from("posts").update(base).eq("id",postId);if(error)throw error;contentSaved=true;}
+       else{const slug=`${slugify(base.title)}-${Date.now().toString(36)}`;const {data,error}=await db.from("posts").insert({...base,slug}).select("id").single();if(error)throw error;postId=data.id;contentSaved=true;}
       const removeIds=f.getAll("removeImage"),removed=(existing?.imageRecords||[]).filter(x=>removeIds.includes(String(x.id)));
       if(removed.length){const {error}=await db.storage.from(IMAGE_BUCKET).remove(removed.map(x=>x.file_path));if(error)throw error;const del=await db.from("post_images").delete().in("id",removed.map(x=>x.id));if(del.error)throw del.error;}
       const kept=(existing?.imageRecords||[]).filter(x=>!removeIds.includes(String(x.id))),files=Array.from(form.elements.images.files||[]);
@@ -586,7 +678,7 @@ async function bindEditor(){
       const external=String(f.get("image")||"").trim(),cover=external||(kept[0]||added[0])?.public_url||null;
       const coverUpdate=await db.from("posts").update({cover_image_url:cover,updated_at:new Date().toISOString()}).eq("id",postId);if(coverUpdate.error)throw coverUpdate.error;
       await loadData();location.hash="#/editor/posts";route();
-    }catch(err){status.textContent=showError(err);submit.disabled=false;}
+     }catch(err){if(uploadedSourcePath&&!contentSaved)await db.storage.from(DOCUMENT_BUCKET).remove([uploadedSourcePath]);status.textContent=showError(err);submit.disabled=false;}
    };
   }
   document.querySelectorAll(".delete-post").forEach(btn=>btn.onclick=async()=>{if(!confirm("이 글을 삭제할까요?"))return;try{const p=POSTS.find(x=>String(x.id)===btn.dataset.id);if(p?.imageRecords.length){const s=await db.storage.from(IMAGE_BUCKET).remove(p.imageRecords.map(x=>x.file_path));if(s.error)throw s.error;}const {error}=await db.from("posts").delete().eq("id",btn.dataset.id);if(error)throw error;await loadData();route();}catch(err){alert(showError(err));}});
